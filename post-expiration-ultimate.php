@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Post Expiration Ultimate
  * Description: Set expiration (REST/Manual), view in Dashboard, and auto-trash expired posts.
- * Version:     3.0.2
+ * Version:     1.0.0
  * Author:      Vlad
  * Text Domain: post-expiration-ultimate
  */
