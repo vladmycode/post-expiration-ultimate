@@ -1,11 +1,10 @@
 <?php
 /**
  * Plugin Name: Post Expiration Ultimate
- * Description: Enterprise-grade post expiration toolkit. Features high-performance batch
- *              processing, intelligent media cleanup (avoids deleting shared featured images),
- *              real-time log monitoring, and granular control over automation schedules via
- *              a dedicated settings dashboard.
- * Version:     1.0.0
+ * Description: Enterprise-grade post expiration toolkit. Features high-performance
+ *              batch processing, intelligent media cleanup, real-time log monitoring,
+ *              and granular control over automation schedules.
+ * Version:     1.0.1
  * Author:      Vlad
  * Text Domain: post-expiration-ultimate
  */
@@ -101,7 +100,7 @@ function peuLog($msg) {
         mkdir(LOG_DIR, 0755, true);
         file_put_contents(LOG_DIR . '/.htaccess', 'deny from all');
     }
-    file_put_contents(LOG_FILE, '[' . date('Y-m-d H:i:s') . '] ' . $msg . "\n", FILE_APPEND);
+    file_put_contents(LOG_FILE, '[' . current_time('mysql') . '] ' . $msg . "\n", FILE_APPEND);
 }
 
 function getLastLogLines($lines = 20) {
@@ -114,7 +113,7 @@ function getLastLogLines($lines = 20) {
 }
 
 /**
- * 3. PROCESSOR (Shared between Cron and Manual)
+ * 3. PROCESSOR
  */
 function processExpiredPosts() {
     $batchSize = (int)get_option('peu_batch_size', 30);
@@ -131,8 +130,12 @@ function processExpiredPosts() {
 
     if (!empty($query->posts)) {
         foreach ($query->posts as $pid) {
+            // Get title before trashing, limited to 50 chars
+            $title = get_the_title($pid);
+            $shortTitle = (mb_strlen($title) > 50) ? mb_substr($title, 0, 47) . '...' : $title;
+            
             wp_trash_post($pid);
-            peuLog("Trashed post ID: $pid");
+            peuLog("Trashed PID: $pid | Title: \"$shortTitle\"");
             
             if (has_action('litespeed_purge_post')) {
                 do_action('litespeed_purge_post', $pid);
@@ -152,7 +155,6 @@ function processExpiredPosts() {
  */
 if (is_admin()) {
     add_action('admin_init', function() {
-        // Handle Clear Logs
         if (isset($_POST['peu_clear_logs']) && check_admin_referer('peu_clear_logs_action')) {
             if (file_exists(LOG_FILE)) {
                 unlink(LOG_FILE);
@@ -160,7 +162,6 @@ if (is_admin()) {
             add_settings_error('peu_messages', 'peu_msg', 'Logs cleared.', 'updated');
         }
         
-        // Handle Manual Run
         if (isset($_POST['peu_run_now']) && check_admin_referer('peu_run_now_action')) {
             $processed = processExpiredPosts();
             add_settings_error('peu_messages', 'peu_msg', "Manual run complete. Processed $processed posts.", 'updated');
